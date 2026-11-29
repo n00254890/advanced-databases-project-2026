@@ -1,5 +1,6 @@
 -- Add your database schema definitions (CREATE TABLE statements) here
--- Tables from steam (category, company,game_company game, game_category, game_genre, game_language, game_tag, genre, language, tag)
+
+-- Tables already from steam (category, company,game_company game, game_category, game_genre, game_language, game_tag, genre, language, tag)
 
 -- USERS
 CREATE TABLE users (
@@ -220,41 +221,130 @@ CREATE TABLE user_game_tag (
     
 -- Add any necessary indexes, constraints, or relationships between tables
 
--- Trigger to prevent user sending friend request to thenselves
-DELIMITER //
 
-CREATE TRIGGER trg_friend_request_no_self_insert
-BEFORE INSERT ON friend_request
-FOR EACH ROW
-BEGIN
-    IF NEW.sender_id = NEW.recipient_id THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Users cannot send friend requests to themselves';
-    END IF;
-END //
-
-DELIMITER ;
-
--- trigger to validate response date with request status
-DELIMITER //
-
-CREATE TRIGGER trg_friend_request_response_insert
-BEFORE INSERT ON friend_request
-FOR EACH ROW
-BEGIN
-    IF (NEW.status = 'pending' AND NEW.response_date IS NOT NULL)
-       OR
-       (NEW.status IN ('accepted', 'declined') AND NEW.response_date IS NULL) THEN
-
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Invalid friend request response date';
-    END IF;
-END //
-
-DELIMITER ;
 
 -- Add your roles, an example user for each role, and their permissions
 
+CREATE ROLE
+    'steam_app_role',
+    'store_editor_role',
+    'customer_support_role',
+    'database_admin_role';
+
+-- Steam_app permissions
+GRANT SELECT ON Steam.category TO 'steam_app_role';
+GRANT SELECT ON Steam.company TO 'steam_app_role';
+GRANT SELECT ON Steam.game TO 'steam_app_role';
+GRANT SELECT ON Steam.game_category TO 'steam_app_role';
+GRANT SELECT ON Steam.game_company TO 'steam_app_role';
+GRANT SELECT ON Steam.game_genre TO 'steam_app_role';
+GRANT SELECT ON Steam.game_language TO 'steam_app_role';
+GRANT SELECT ON Steam.game_tag TO 'steam_app_role';
+GRANT SELECT ON Steam.genre TO 'steam_app_role';
+GRANT SELECT ON Steam.language TO 'steam_app_role';
+GRANT SELECT ON Steam.tag TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.friend_request TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.friends TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.library TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.library_game TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.review_comment TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.review_vote TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.reviews TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.session TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.user_game_tag TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.users TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.wallet TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.wishlist TO 'steam_app_role';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON Steam.wishlist_game TO 'steam_app_role';
+
+-- Store_editiors permissions
+GRANT SELECT, INSERT, UPDATE
+ON Steam.category TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.company TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.game TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.game_category TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.game_company TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.game_genre TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.game_language TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.game_tag TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.genre TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.language TO 'store_editor_role';
+
+GRANT SELECT, INSERT, UPDATE
+ON Steam.tag TO 'store_editor_role';
+
+-- customer_support permissions
+
+GRANT SELECT (
+    id,
+    first_name,
+    last_name,
+    email,
+    date_of_birth,
+    join_date,
+    bio,
+    profile_image,
+    username
+)
+ON Steam.users TO 'customer_support_role';
+
+GRANT SELECT ON Steam.library TO 'customer_support_role';
+
+GRANT SELECT ON Steam.library_game TO 'customer_support_role';
+
+GRANT SELECT ON Steam.game TO 'customer_support_role';
+
+GRANT SELECT ON Steam.wallet TO 'customer_support_role';
+
+-- admin permissions
+GRANT ALL PRIVILEGES
+ON Steam.*
+TO 'database_admin_role'
+WITH GRANT OPTION;
 
 -- You are NOT required to add the schema for the tables provided to you in the
 -- starting database.
