@@ -338,3 +338,26 @@ VALUES
 (18, 2, 'helpful'), 
 (19, 1, 'helpful'), 
 (20, 2, 'unhelpful')
+
+--Seed game_discount
+INSERT INTO game_discount
+    (game_id, discount_percentage, start_date, end_date)
+VALUES
+-- ACTIVE DISCOUNTS
+(10, 25.00, DATE_SUB(NOW(), INTERVAL 2 DAY),
+    DATE_ADD(NOW(), INTERVAL 5 DAY)),
+
+(20, 50.00, DATE_SUB(NOW(), INTERVAL 1 DAY),
+    DATE_ADD(NOW(), INTERVAL 6 DAY)),
+
+(30, 30.00, DATE_SUB(NOW(), INTERVAL 3 DAY),
+    DATE_ADD(NOW(), INTERVAL 4 DAY)),
+
+(50, 75.00, DATE_SUB(NOW(), INTERVAL 1 DAY),
+    DATE_ADD(NOW(), INTERVAL 3 DAY)),
+
+(70, 40.00, DATE_SUB(NOW(), INTERVAL 2 DAY),
+    DATE_ADD(NOW(), INTERVAL 7 DAY)),
+    
+(80, 20.00, DATE_SUB(NOW(), INTERVAL 30 DAY),
+    DATE_SUB(NOW(), INTERVAL 5 DAY));

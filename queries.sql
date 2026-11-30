@@ -648,6 +648,30 @@ END //
 
 DELIMITER ; 
 
+--9 check active discounts from highest to lowest on games
+DELIMITER //
+
+CREATE PROCEDURE GetBiggestDiscounts()
+BEGIN
+
+    SELECT
+        game_id,
+        title,
+        original_price,
+        discount_percentage,
+        current_price,
+        ROUND(original_price - current_price, 2) AS amount_saved
+
+    FROM game_prices_view
+
+    WHERE is_discounted = 1
+
+    ORDER BY discount_percentage DESC;
+
+END //
+
+DELIMITER ;
+
 --TRIGGERS
 
 -- 1 prevent negative wallet balance on creation
@@ -950,3 +974,70 @@ SELECT
 
 	FROM game g;
 
+-- 7 recently played games
+CREATE VIEW recently_played_games_view AS
+SELECT
+    s.user_id,
+    s.game_id,
+    g.title AS game_title,
+
+    MAX(
+        CASE
+            WHEN s.end_time IS NULL THEN NOW()
+            ELSE s.end_time
+        END
+    ) AS last_played,
+
+    ROUND(
+        SUM(
+            TIMESTAMPDIFF(
+                SECOND,
+                s.start_time,
+                COALESCE(s.end_time, NOW())
+            )
+        ) / 3600,
+        2
+    ) AS total_hours_played
+
+FROM session s
+JOIN game g ON s.game_id = g.id
+
+GROUP BY
+    s.user_id,
+    s.game_id,
+    g.title;
+
+--8 game discounts
+CREATE VIEW game_prices_view AS 
+SELECT 
+    g.id AS game_id, 
+    g.title, 
+    g.price AS original_price, 
+ 
+    d.discount_percentage, 
+ 
+    CASE 
+        WHEN d.discount_percentage IS NOT NULL 
+        THEN ROUND( 
+            g.price * (1 - d.discount_percentage / 100), 
+            2 
+        ) 
+        ELSE g.price 
+    END AS current_price, 
+ 
+    CASE 
+        WHEN d.discount_percentage IS NOT NULL 
+        THEN 1 
+        ELSE 0 
+    END AS is_discounted 
+ 
+FROM game g 
+ 
+LEFT JOIN ( 
+    SELECT 
+        game_id, 
+        MAX(discount_percentage) AS discount_percentage 
+    FROM game_discount 
+    WHERE NOW() BETWEEN start_date AND end_date 
+    GROUP BY game_id 
+) d ON g.id = d.game_id; 

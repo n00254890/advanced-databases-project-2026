@@ -218,6 +218,26 @@ CREATE TABLE user_game_tag (
     CONSTRAINT fk_user_game_tag_tag FOREIGN KEY (tag_id)
         REFERENCES tag(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
+
+--extra: GAME_DISCOUNT
+CREATE TABLE game_discount (
+    discount_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    game_id BIGINT UNSIGNED NOT NULL,
+    discount_percentage DECIMAL(5,2) NOT NULL,
+    start_date DATETIME NOT NULL,
+    end_date DATETIME NOT NULL,
+
+    CONSTRAINT fk_discount_game
+        FOREIGN KEY (game_id)
+        REFERENCES game(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT chk_discount_percentage
+        CHECK (discount_percentage > 0 AND discount_percentage <= 100),
+
+    CONSTRAINT chk_discount_dates
+        CHECK (end_date > start_date)
+);
     
 -- Add any necessary indexes, constraints, or relationships between tables
 
