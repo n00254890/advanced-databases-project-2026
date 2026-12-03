@@ -1,35 +1,39 @@
 -- Add sample data for the database tables that you create in this file
 
 -- Create roles
-CREATE USER 'steam_app'@'%' 
-IDENTIFIED BY 'AppPassword1!'; 
+CREATE USER 'steam_user'@'%' 
+IDENTIFIED BY 'userPassword1!'; 
  
-CREATE USER 'steam_editor'@'%' 
+CREATE USER 'steam_store_editor'@'%' 
 IDENTIFIED BY 'EditorPassword1!'; 
  
-CREATE USER 'steam_support'@'%' 
+CREATE USER 'steam_customer_support'@'%' 
 IDENTIFIED BY 'SupportPassword1!'; 
  
 CREATE USER 'steam_admin'@'%' 
 IDENTIFIED BY 'AdminPassword1!'; 
 
 -- granting permissions
-GRANT 'steam_app_role' TO 'steam_app'@'%'; 
+GRANT 'user_role' TO 'steam_user'@'%'; 
  
-GRANT 'store_editor_role' TO 'steam_editor'@'%'; 
+GRANT 'store_editor_role' TO 'steam_store_editor'@'%'; 
  
-GRANT 'customer_support_role' TO 'steam_support'@'%'; 
+GRANT 'customer_support_role' TO 'steam_customer_support'@'%'; 
  
 GRANT 'database_admin_role' TO 'steam_admin'@'%'; 
 
 -- activate role when user logs in
-SET DEFAULT ROLE ALL TO 'steam_app'@'%'; 
- 
-SET DEFAULT ROLE ALL TO 'steam_editor'@'%'; 
- 
-SET DEFAULT ROLE ALL TO 'steam_support'@'%'; 
- 
-SET DEFAULT ROLE ALL TO 'steam_admin'@'%'; 
+SET DEFAULT ROLE 'user_role'
+TO 'steam_user'@'%';
+
+SET DEFAULT ROLE 'store_editor_role'
+TO 'steam_store_editor'@'%';
+
+SET DEFAULT ROLE 'customer_support_role'
+TO 'steam_customer_support'@'%';
+
+SET DEFAULT ROLE 'database_admin_role'
+TO 'steam_admin'@'%';
 
 -- Seed Users
 INSERT INTO users ( 
@@ -132,7 +136,15 @@ VALUES
 (9, 60.00, 'USD'), 
 (10, 35.00, 'EUR'); 
 
---Seed Friendships
+--Seed Friend Requests
+INSERT INTO friend_request (sender_id, recipient_id,`status`)
+VALUES
+(1, 4, 'pending'),
+(1, 6, 'pending'),
+(1, 7, 'pending');
+
+
+--Seed Friends
 INSERT INTO friends (user_id_1, user_id_2) 
 VALUES 
 (1, 2), 
@@ -337,7 +349,7 @@ VALUES
 (17, 1, 'unhelpful'), 
 (18, 2, 'helpful'), 
 (19, 1, 'helpful'), 
-(20, 2, 'unhelpful')
+(20, 2, 'unhelpful');
 
 --Seed game_discount
 INSERT INTO game_discount

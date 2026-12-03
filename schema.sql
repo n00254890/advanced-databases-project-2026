@@ -2,7 +2,7 @@
 
 -- Tables already from steam (category, company,game_company game, game_category, game_genre, game_language, game_tag, genre, language, tag)
 
--- USERS
+-- USERS - store account and profile information
 CREATE TABLE users (
     id BIGINT UNSIGNED AUTO_INCREMENT,
     first_name VARCHAR(100) NOT NULL,
@@ -21,7 +21,7 @@ CREATE TABLE users (
 );
 
 
--- WALLET
+-- WALLET - store users balance and currency
 CREATE TABLE wallet (
     user_id BIGINT UNSIGNED NOT NULL,
     balance DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -33,7 +33,7 @@ CREATE TABLE wallet (
     CONSTRAINT chk_wallet_balance CHECK (balance >= 0)
 );
 
--- LIBRARY
+-- LIBRARY - a users personal game library
 CREATE TABLE library (
     id BIGINT UNSIGNED AUTO_INCREMENT,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -46,7 +46,7 @@ CREATE TABLE library (
 
 
 
--- LIBARY GAME
+-- LIBARY GAME - connects games to library and purcahse
 CREATE TABLE library_game (
     library_id BIGINT UNSIGNED NOT NULL,
     game_id BIGINT UNSIGNED NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE library_game (
 );
 
 
--- WISHLIST
+-- WISHLIST - users wishlist
 CREATE TABLE wishlist (
     id BIGINT UNSIGNED AUTO_INCREMENT,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -77,7 +77,7 @@ CREATE TABLE wishlist (
 );
 
 
--- WISHLIST_GAME
+-- WISHLIST_GAME - connects games to wishlist and date added
 CREATE TABLE wishlist_game (
     wishlist_id BIGINT UNSIGNED NOT NULL,
     game_id BIGINT UNSIGNED NOT NULL,
@@ -93,7 +93,7 @@ CREATE TABLE wishlist_game (
     CONSTRAINT chk_wishlist_game_position CHECK (position > 0)
 );
 
--- SESSION
+-- SESSION - records when users play a game
 CREATE TABLE `session` (
     id BIGINT UNSIGNED AUTO_INCREMENT,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -116,7 +116,7 @@ CREATE TABLE `session` (
 
 
 
--- REVIEWS
+-- REVIEWS - game reviews
 CREATE TABLE reviews (
     id BIGINT UNSIGNED AUTO_INCREMENT,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -135,7 +135,7 @@ CREATE TABLE reviews (
     INDEX idx_reviews_game_date (game_id, date_created)
 );
 
--- REVIEW VOTE
+-- REVIEW VOTE - records helpful or unhelpful votes on a review
 CREATE TABLE review_vote (
     review_id BIGINT UNSIGNED NOT NULL,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -148,7 +148,7 @@ CREATE TABLE review_vote (
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
--- REVIEW COMMENT
+-- REVIEW COMMENT - stores comments on a review
 CREATE TABLE review_comment (
     id BIGINT UNSIGNED AUTO_INCREMENT,
     review_id BIGINT UNSIGNED NOT NULL,
@@ -166,7 +166,7 @@ CREATE TABLE review_comment (
     INDEX idx_review_comment_review_created (review_id, created_at)
 );
 
--- FRIEND_REQUEST
+-- FRIEND_REQUEST - stores sent and recieved friend requests
 CREATE TABLE friend_request (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     sender_id BIGINT UNSIGNED NOT NULL,
@@ -187,7 +187,7 @@ CREATE TABLE friend_request (
 );
 
 
--- FRIENDS
+-- FRIENDS - stores accepted friendships (smaller user id appears first)
 CREATE TABLE friends (
     id BIGINT UNSIGNED AUTO_INCREMENT,
     user_id_1 BIGINT UNSIGNED NOT NULL,
@@ -204,7 +204,7 @@ CREATE TABLE friends (
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
--- USER GAME TAG
+-- USER GAME TAG - records user selected tags for games
 CREATE TABLE user_game_tag (
     user_id BIGINT UNSIGNED NOT NULL,
     game_id BIGINT UNSIGNED NOT NULL,
@@ -219,7 +219,7 @@ CREATE TABLE user_game_tag (
         REFERENCES tag(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
---extra: GAME_DISCOUNT
+--extra: GAME_DISCOUNT - stores discount info for games 
 CREATE TABLE game_discount (
     discount_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     game_id BIGINT UNSIGNED NOT NULL,
@@ -246,62 +246,36 @@ CREATE TABLE game_discount (
 -- Add your roles, an example user for each role, and their permissions
 
 CREATE ROLE
-    'steam_app_role',
+    'user_role',
     'store_editor_role',
     'customer_support_role',
     'database_admin_role';
 
 -- Steam_app permissions
-GRANT SELECT ON Steam.category TO 'steam_app_role';
-GRANT SELECT ON Steam.company TO 'steam_app_role';
-GRANT SELECT ON Steam.game TO 'steam_app_role';
-GRANT SELECT ON Steam.game_category TO 'steam_app_role';
-GRANT SELECT ON Steam.game_company TO 'steam_app_role';
-GRANT SELECT ON Steam.game_genre TO 'steam_app_role';
-GRANT SELECT ON Steam.game_language TO 'steam_app_role';
-GRANT SELECT ON Steam.game_tag TO 'steam_app_role';
-GRANT SELECT ON Steam.genre TO 'steam_app_role';
-GRANT SELECT ON Steam.language TO 'steam_app_role';
-GRANT SELECT ON Steam.tag TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.friend_request TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.friends TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.library TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.library_game TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.review_comment TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.review_vote TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.reviews TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.session TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.user_game_tag TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.users TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.wallet TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.wishlist TO 'steam_app_role';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-ON Steam.wishlist_game TO 'steam_app_role';
+GRANT SELECT ON Steam.category TO 'user_role';
+GRANT SELECT ON Steam.company TO 'user_role';
+GRANT SELECT ON Steam.game TO 'user_role';
+GRANT SELECT ON Steam.game_category TO 'user_role';
+GRANT SELECT ON Steam.game_company TO 'user_role';
+GRANT SELECT ON Steam.game_genre TO 'user_role';
+GRANT SELECT ON Steam.game_language TO 'user_role';
+GRANT SELECT ON Steam.game_tag TO 'user_role';
+GRANT SELECT ON Steam.genre TO 'user_role';
+GRANT SELECT ON Steam.language TO 'user_role';
+GRANT SELECT ON Steam.tag TO 'user_role';
+GRANT SELECT ON Steam.friend_request TO 'user_role';
+GRANT SELECT ON Steam.friends TO 'user_role';
+GRANT SELECT ON Steam.library TO 'user_role';
+GRANT SELECT ON Steam.library_game TO 'user_role';
+GRANT SELECT ON Steam.review_comment TO 'user_role';
+GRANT SELECT ON Steam.review_vote TO 'user_role';
+GRANT SELECT ON Steam.reviews TO 'user_role';
+GRANT SELECT ON Steam.session TO 'user_role';
+GRANT SELECT ON Steam.user_game_tag TO 'user_role';
+GRANT SELECT ON Steam.users TO 'user_role';
+GRANT SELECT ON Steam.wallet TO 'user_role';
+GRANT SELECT ON Steam.wishlist TO 'user_role';
+GRANT SELECT ON Steam.wishlist_game TO 'user_role';
 
 -- Store_editiors permissions
 GRANT SELECT, INSERT, UPDATE

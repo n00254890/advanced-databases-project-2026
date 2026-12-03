@@ -1,7 +1,7 @@
 
--- QUERIES
+-- QUERIES 
 
--- 1 create user account
+-- 1 create user account (not good for sql injection)
 START TRANSACTION; 
  
 INSERT INTO users ( 
@@ -65,7 +65,7 @@ FROM users u
 LEFT JOIN wallet w ON u.id = w.user_id 
 WHERE u.id = 2; 
 
---3 Get a users purcahse history
+--3 Get a users purchase history
 SELECT 
     g.id, 
     g.title, 
@@ -325,109 +325,139 @@ END //
 DELIMITER ;
 
 --3 Purchase a game
-DELIMITER // 
+DELIMITER //
 
-CREATE PROCEDURE PurchaseGame( 
+CREATE PROCEDURE PurchaseGame(
+    IN p_user_id BIGINT UNSIGNED,
+    IN p_game_id BIGINT UNSIGNED
+)
+BEGIN
+    DECLARE v_balance DECIMAL(10,2);
+    DECLARE v_price DECIMAL(10,2);
+    DECLARE v_library_id BIGINT UNSIGNED;
+    DECLARE v_game_exists INT DEFAULT 0;
+    DECLARE v_wallet_exists INT DEFAULT 0;
+    DECLARE v_price_exists INT DEFAULT 0;
+    DECLARE v_library_exists INT DEFAULT 0;
+    DECLARE v_owned INT DEFAULT 0;
 
-    IN p_user_id BIGINT UNSIGNED, 
-    IN p_game_id BIGINT UNSIGNED 
-) 
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
 
-BEGIN 
+    START TRANSACTION;
 
-    DECLARE v_balance DECIMAL(10,2); 
-    DECLARE v_price DECIMAL(6,2); 
-    DECLARE v_library_id BIGINT UNSIGNED; 
-    DECLARE v_game_exists INT DEFAULT 0; 
-    DECLARE v_wallet_exists INT DEFAULT 0; 
-    DECLARE v_owned INT DEFAULT 0; 
+    -- Check that the game exists
+    SELECT COUNT(*)
+    INTO v_game_exists
+    FROM game
+    WHERE id = p_game_id;
 
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION 
-    BEGIN 
-        ROLLBACK; 
-        RESIGNAL; 
-    END; 
+    IF v_game_exists = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Game does not exist';
+    END IF;
 
-    START TRANSACTION; 
-    
-    SELECT COUNT(*) 
-    INTO v_game_exists 
-    FROM game 
-    WHERE id = p_game_id; 
-
-    IF v_game_exists = 0 THEN 
-        SIGNAL SQLSTATE '45000' 
-        SET MESSAGE_TEXT = 'Game does not exist'; 
-    END IF; 
-
-    SELECT COUNT(*) 
-    INTO v_wallet_exists 
-    FROM wallet 
-    WHERE user_id = p_user_id; 
-    
-    IF v_wallet_exists = 0 THEN 
-        SIGNAL SQLSTATE '45000' 
-        SET MESSAGE_TEXT = 'User wallet not found'; 
-    END IF; 
-
-    SELECT balance 
-    INTO v_balance 
-    FROM wallet 
-    WHERE user_id = p_user_id 
-    FOR UPDATE; 
-
-    SELECT price 
-    INTO v_price 
-    FROM game 
-    WHERE id = p_game_id; 
-
-    SELECT COUNT(*) 
-    INTO v_owned 
-    FROM library_game lg 
-    JOIN library l ON lg.library_id = l.id 
-    WHERE l.user_id = p_user_id 
-    AND lg.game_id = p_game_id; 
-    
-    IF v_owned > 0 THEN 
-        SIGNAL SQLSTATE '45000' 
-        SET MESSAGE_TEXT = 'User already owns this game'; 
-    END IF; 
-
-    IF v_balance < v_price THEN 
-        SIGNAL SQLSTATE '45000' 
-        SET MESSAGE_TEXT = 'Insufficient wallet funds'; 
-    END IF; 
-
-    UPDATE wallet 
-    SET balance = balance - v_price 
+    -- Check that the user has a wallet
+    SELECT COUNT(*)
+    INTO v_wallet_exists
+    FROM wallet
     WHERE user_id = p_user_id;
-    
-    SELECT id 
-    INTO v_library_id 
-    FROM library 
-    WHERE user_id = p_user_id; 
 
-    INSERT INTO library_game ( 
-        library_id, 
-        game_id, 
-        purchase_price 
-    ) 
+    IF v_wallet_exists = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'User wallet not found';
+    END IF;
 
-    VALUES ( 
-        v_library_id, 
-        p_game_id, 
-        v_price 
-    ); 
+    -- Lock the wallet row while checking and updating its balance
+    SELECT balance
+    INTO v_balance
+    FROM wallet
+    WHERE user_id = p_user_id
+    FOR UPDATE;
 
-    DELETE wg 
-    FROM wishlist_game wg 
-    JOIN wishlist w ON wg.wishlist_id = w.id 
-    WHERE w.user_id = p_user_id 
-    AND wg.game_id = p_game_id; 
+    -- Check that the game has a price
+    SELECT COUNT(*)
+    INTO v_price_exists
+    FROM game_prices_view
+    WHERE game_id = p_game_id;
 
-    COMMIT; 
-    
-END // 
+    IF v_price_exists = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Game price not found';
+    END IF;
+
+    SELECT current_price
+    INTO v_price
+    FROM game_prices_view
+    WHERE game_id = p_game_id;
+
+    -- Check that the user has a library
+    SELECT COUNT(*)
+    INTO v_library_exists
+    FROM library
+    WHERE user_id = p_user_id;
+
+    IF v_library_exists = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'User library not found';
+    END IF;
+
+    -- Check whether the user already owns the game
+    SELECT COUNT(*)
+    INTO v_owned
+    FROM library_game lg
+    JOIN library l ON lg.library_id = l.id
+    WHERE l.user_id = p_user_id
+      AND lg.game_id = p_game_id;
+
+    IF v_owned > 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'User already owns this game';
+    END IF;
+
+    -- Check that the user has enough funds
+    IF v_balance < v_price THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Insufficient wallet funds';
+    END IF;
+
+    -- Deduct the purchase price
+    UPDATE wallet
+    SET balance = balance - v_price
+    WHERE user_id = p_user_id;
+
+    -- Get the user's library ID
+    SELECT id
+    INTO v_library_id
+    FROM library
+    WHERE user_id = p_user_id
+    LIMIT 1;
+
+    -- Add the game to the user's library
+    INSERT INTO library_game (
+        library_id,
+        game_id,
+        purchase_price
+    )
+    VALUES (
+        v_library_id,
+        p_game_id,
+        v_price
+    );
+
+    -- Remove the game from the user's wishlist
+    DELETE wg
+    FROM wishlist_game wg
+    JOIN wishlist w ON wg.wishlist_id = w.id
+    WHERE w.user_id = p_user_id
+      AND wg.game_id = p_game_id;
+
+    COMMIT;
+END //
+
 DELIMITER ;
 
 --4 Start playing a game
@@ -526,29 +556,43 @@ BEGIN
         SET MESSAGE_TEXT = 'You cannot send a friend request to yourself'; 
     END IF; 
 
-    IF EXISTS ( 
-        SELECT * 
-        FROM friends 
-        WHERE (user_id_1 = p_sender_id AND user_id_2 = p_recipient_id) 
-           OR (user_id_1 = p_recipient_id AND user_id_2 = p_sender_id) 
-    )
-    THEN 
+       IF EXISTS (
+        SELECT 1
+        FROM friends
+        WHERE (
+            user_id_1 = p_sender_id
+            AND user_id_2 = p_recipient_id
+        )
+        OR (
+            user_id_1 = p_recipient_id
+            AND user_id_2 = p_sender_id
+        )
 
+    )
+     THEN 
+      
         SIGNAL SQLSTATE '45000' 
         SET MESSAGE_TEXT = 'Users are already friends'; 
     END IF; 
 
-    IF EXISTS ( 
-        SELECT * 
-        FROM friend_request 
-        WHERE sender_id = p_sender_id 
-        AND recipient_id = p_recipient_id 
-        AND status = 'pending' 
-
-    ) 
+    IF EXISTS (
+        SELECT 1
+        FROM friend_request
+        WHERE status = 'pending'
+        AND (
+            (
+                sender_id = p_sender_id
+                AND recipient_id = p_recipient_id
+            )
+            OR (
+                sender_id = p_recipient_id
+                AND recipient_id = p_sender_id
+            )
+        )
+        )
     THEN 
         SIGNAL SQLSTATE '45000' 
-        SET MESSAGE_TEXT = 'Friend request already sent'; 
+        SET MESSAGE_TEXT = 'A pending friend request already exists'; 
     END IF; 
 
     INSERT INTO friend_request ( 
@@ -623,11 +667,10 @@ BEGIN
             user_id_1,  
             user_id_2  
         )  
-
-        VALUES (  
-            v_sender_id,  
-            v_recipient_id  
-        );  
+        VALUES (
+        LEAST(v_sender_id, v_recipient_id),
+        GREATEST(v_sender_id, v_recipient_id)
+    );
 
     ELSEIF p_response <> 'declined' THEN  
 
@@ -648,7 +691,7 @@ END //
 
 DELIMITER ; 
 
---9 check active discounts from highest to lowest on games
+--8 check active discounts from highest to lowest on games
 DELIMITER //
 
 CREATE PROCEDURE GetBiggestDiscounts()
