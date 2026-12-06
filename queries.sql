@@ -225,6 +225,53 @@ ORDER BY tag_votes DESC, g.title ASC
 
 LIMIT 20;
 
+-- 12 Number of people who own a game and hours played
+SELECT 
+    g.id, 
+    g.title, 
+ 
+    (SELECT COUNT(*) 
+     FROM library_game lg 
+     JOIN library l ON lg.library_id = l.id 
+     WHERE lg.game_id = g.id) AS owners, 
+ 
+    (SELECT COALESCE( 
+        SUM( 
+            TIMESTAMPDIFF( 
+                SECOND, 
+                s.start_time, 
+                COALESCE(s.end_time, NOW()) 
+            ) 
+        ) / 3600, 
+        0 
+    ) 
+    FROM session s 
+    WHERE s.game_id = g.id) AS total_hours_played 
+ 
+FROM game g 
+ 
+WHERE g.id = 525480; 
+
+-- 13 number of reviews and percentage recommended
+SELECT 
+    g.id, 
+    g.title, 
+ 
+    (SELECT COUNT(*) 
+     FROM reviews r 
+     WHERE r.game_id = g.id) AS total_reviews, 
+ 
+    (SELECT COALESCE( 
+        AVG(r.recommended = 1) * 100, 
+        0 
+    ) 
+    FROM reviews r 
+    WHERE r.game_id = g.id) AS recommendation_percentage 
+ 
+FROM game g 
+ 
+WHERE g.id = 525480; 
+
 --STORED PROCEDURES
 
 --1 Create user account
@@ -1084,3 +1131,74 @@ LEFT JOIN (
     WHERE NOW() BETWEEN start_date AND end_date 
     GROUP BY game_id 
 ) d ON g.id = d.game_id; 
+
+--INDEXES
+
+--1 game_title 
+CREATE INDEX game_title
+ON game (title);
+
+--2 User library and game ownership (for PurchaseGame)
+CREATE INDEX library_game_library_game
+ON library_game (library_id, game_id);
+
+--reverse index (for game_ownership_view)
+CREATE INDEX library_game_game_library
+ON library_game (game_id, library_id);
+
+--3 Wishlist (for wishlist game)
+CREATE INDEX wishlist_game_wishlist_game
+ON wishlist_game (wishlist_id, game_id);
+
+--reverse index
+CREATE INDEX wishlist_game_game_wishlist
+ON wishlist_game (game_id, wishlist_id);
+
+--4 Game sessions and playtime (for start and stop game)
+CREATE INDEX session_user_game_end
+ON session (user_id, game_id, end_time);
+
+--reverse index
+CREATE INDEX session_game_user
+ON session (game_id, user_id);
+
+--5 Reviews (for game_review_statistics_view)
+CREATE INDEX reviews_game_date
+ON reviews (game_id, date_created);
+
+--reverse index (for friend functionality)
+CREATE INDEX reviews_user_game
+ON reviews (user_id, game_id);
+
+--6 Friends (for when user_1 is first in query)
+CREATE INDEX friends_user1_user2
+ON friends (user_id_1, user_id_2);
+
+--reverse index (for when user_2 is first in query)
+CREATE INDEX friends_user2_user1
+ON friends (user_id_2, user_id_1);
+
+--7 Friend requests (for sending and accepting or denying requests)
+CREATE INDEX friend_request_sender
+ON friend_request (sender_id, recipient_id, status);
+
+--reverse index (for pending/sent requests)
+CREATE INDEX friend_request_recipient
+ON friend_request (recipient_id, sender_id, status);
+
+--8 Game tags (for game tag searches, filtering by tags)
+CREATE INDEX user_game_tag_tag_game_user
+ON user_game_tag (tag_id, game_id, user_id);
+
+--9 Game discounts (for game_prices_view )
+CREATE INDEX game_discount_game_dates
+ON game_discount (game_id, start_date, end_date);
+
+--10 Purchase history
+INDEX library_game_purchase_date (library_id, purchase_date)
+
+--11 Review Comment (for comments on review )
+INDEX review_comment_review_created (review_id, created_at) --cant remove
+
+
+ 

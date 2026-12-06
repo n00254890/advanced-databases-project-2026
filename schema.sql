@@ -60,7 +60,6 @@ CREATE TABLE library_game (
         REFERENCES game(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT chk_library_game_purchase_price CHECK (purchase_price >= 0),
 
-    INDEX idx_library_game_purchase_date (library_id, purchase_date)
 );
 
 
@@ -108,10 +107,8 @@ CREATE TABLE `session` (
         REFERENCES game(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT chk_session_times CHECK (
         end_time IS NULL OR end_time >= start_time
-    ),
+    )
 
-    INDEX idx_session_user_game (user_id, game_id),
-    INDEX idx_session_user_start (user_id, start_time)
 );
 
 
@@ -130,9 +127,8 @@ CREATE TABLE reviews (
     CONSTRAINT fk_reviews_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_reviews_game FOREIGN KEY (game_id)
-        REFERENCES game(id) ON DELETE CASCADE ON UPDATE CASCADE,
+        REFERENCES game(id) ON DELETE CASCADE ON UPDATE CASCADE
 
-    INDEX idx_reviews_game_date (game_id, date_created)
 );
 
 -- REVIEW VOTE - records helpful or unhelpful votes on a review
@@ -239,19 +235,16 @@ CREATE TABLE game_discount (
         CHECK (end_date > start_date)
 );
     
--- Add any necessary indexes, constraints, or relationships between tables
+--ROLES
 
-
-
--- Add your roles, an example user for each role, and their permissions
-
+--(user, store_editor, customer_support, database_admin)
 CREATE ROLE
     'user_role',
     'store_editor_role',
     'customer_support_role',
     'database_admin_role';
 
--- Steam_app permissions
+-- user permissions (select)
 GRANT SELECT ON Steam.category TO 'user_role';
 GRANT SELECT ON Steam.company TO 'user_role';
 GRANT SELECT ON Steam.game TO 'user_role';
@@ -277,7 +270,7 @@ GRANT SELECT ON Steam.wallet TO 'user_role';
 GRANT SELECT ON Steam.wishlist TO 'user_role';
 GRANT SELECT ON Steam.wishlist_game TO 'user_role';
 
--- Store_editiors permissions
+-- Store_editiors permissions (select, insert and update on game associated tables)
 GRANT SELECT, INSERT, UPDATE
 ON Steam.category TO 'store_editor_role';
 
@@ -311,7 +304,7 @@ ON Steam.language TO 'store_editor_role';
 GRANT SELECT, INSERT, UPDATE
 ON Steam.tag TO 'store_editor_role';
 
--- customer_support permissions
+-- customer_support permissions (select on user associated tables)
 
 GRANT SELECT (
     id,
@@ -334,11 +327,8 @@ GRANT SELECT ON Steam.game TO 'customer_support_role';
 
 GRANT SELECT ON Steam.wallet TO 'customer_support_role';
 
--- admin permissions
+-- admin permissions (all)
 GRANT ALL PRIVILEGES
 ON Steam.*
 TO 'database_admin_role'
 WITH GRANT OPTION;
-
--- You are NOT required to add the schema for the tables provided to you in the
--- starting database.
