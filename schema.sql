@@ -46,7 +46,7 @@ CREATE TABLE library (
 
 
 
--- LIBARY GAME - connects games to library and purcahse
+-- LIBARY GAME - connects games to library and purchase
 CREATE TABLE library_game (
     library_id BIGINT UNSIGNED NOT NULL,
     game_id BIGINT UNSIGNED NOT NULL,

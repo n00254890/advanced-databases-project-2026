@@ -1,43 +1,43 @@
 
 -- QUERIES 
 
--- 1 create user account (not good for sql injection)
-START TRANSACTION; 
+-- 1 create user account (not used a I have stored procedure)
+-- START TRANSACTION; 
  
-INSERT INTO users ( 
-    first_name, 
-    last_name, 
-    email, 
-    password, 
-    date_of_birth,
-    bio,
-    profile_image,
-    username 
-) 
-VALUES ( 
-    'Blair', 'Ahgren', 'Blair@gmail.com', 'PASSWORD11!', '2003-04-02', 'I love playing all games', NULL,'BlairGames'
-); 
+-- INSERT INTO users ( 
+--     first_name, 
+--     last_name, 
+--     email, 
+--     password, 
+--     date_of_birth,
+--     bio,
+--     profile_image,
+--     username 
+-- ) 
+-- VALUES ( 
+--     'Blair', 'Ahgren', 'Blair@gmail.com', 'PASSWORD11!', '2003-04-02', 'I love playing all games', NULL,'BlairGames'
+-- ); 
  
-SET @user_id = LAST_INSERT_ID(); 
+-- SET @user_id = LAST_INSERT_ID(); 
  
-INSERT INTO wallet ( 
-    user_id, 
-    balance, 
-    currency 
-) 
-VALUES ( 
-    @user_id, 
-    0.00, 
-    'EUR' 
-); 
+-- INSERT INTO wallet ( 
+--     user_id, 
+--     balance, 
+--     currency 
+-- ) 
+-- VALUES ( 
+--     @user_id, 
+--     0.00, 
+--     'EUR' 
+-- ); 
  
-INSERT INTO library (user_id) 
-VALUES (@user_id); 
+-- INSERT INTO library (user_id) 
+-- VALUES (@user_id); 
  
-INSERT INTO wishlist (user_id) 
-VALUES (@user_id); 
+-- INSERT INTO wishlist (user_id) 
+-- VALUES (@user_id); 
  
-COMMIT; 
+-- COMMIT; 
 
 --2 See profile information, users games and friends
 SELECT 
@@ -116,7 +116,9 @@ SELECT
     g.id, 
     g.title, 
     g.description, 
-    g.price, 
+    gp.original_price,
+    gp.discount_percentage,
+    gp.current_price,
     g.header_image, 
     wg.position, 
     wg.date_added 
@@ -124,10 +126,11 @@ FROM wishlist_game wg
  
 JOIN wishlist w ON wg.wishlist_id = w.id 
 JOIN game g ON wg.game_id = g.id 
+JOIN game_prices_view gp ON g.id = gp.game_id
  
 WHERE w.user_id = 6 
  
-ORDER BY wg.position ASC
+ORDER BY wg.position ASC;
 
 -- 6 Count each users friends
 SELECT
@@ -185,17 +188,23 @@ ORDER BY r.date_created DESC;
 
 -- 10 search a game by its title
 SELECT
-    id,
-    title,
-    description,
-    release_date,
-    price,
-    header_image
-FROM game
-WHERE REGEXP_REPLACE(LOWER(title), '[^a-z0-9]', '')
+    g.id,
+    g.title,
+    g.description,
+    g.release_date,
+    gp.original_price,
+    gp.discount_percentage,
+    gp.current_price,
+    g.header_image
+
+FROM game g
+JOIN game_prices_view gp
+ON g.id = gp.game_id
+
+WHERE REGEXP_REPLACE(LOWER(g.title), '[^a-z0-9]', '')
 LIKE CONCAT('%',REGEXP_REPLACE(LOWER('Counter-Strike'), '[^a-z0-9]', ''),'%'
 )
-ORDER BY title ASC;
+ORDER BY g.title ASC;
 
 -- 11 browse the most popular game by tag
 SELECT
@@ -203,11 +212,15 @@ SELECT
     g.title,
     g.description,
     g.release_date,
-    g.price,
+    gp.original_price,
+    gp.discount_percentage,
+    gp.current_price,
     t.name AS tag,
     COUNT(DISTINCT ugt.user_id) AS tag_votes
 FROM game g
 
+JOIN game_prices_view gp
+    ON g.id = gp.game_id
 JOIN user_game_tag ugt
     ON g.id = ugt.game_id
 JOIN tag t
@@ -219,7 +232,9 @@ GROUP BY
     g.title,
     g.description,
     g.release_date,
-    g.price,
+    gp.original_price,
+    gp.discount_percentage,
+    gp.current_price,
     t.name
 ORDER BY tag_votes DESC, g.title ASC
 
@@ -989,22 +1004,33 @@ GROUP BY
     lg.purchase_date; 
 
 --3 User wishlist
-CREATE VIEW user_wishlist_view AS 
 
-SELECT 
-    w.user_id, 
-    g.id AS game_id, 
-    g.title, 
-    g.description, 
-    g.price, 
-    g.header_image, 
-    wg.position, 
-    wg.date_added 
-	FROM wishlist w 
+CREATE VIEW user_wishlist_view AS
 
-JOIN wishlist_game wg ON w.id = wg.wishlist_id 
-JOIN game g ON wg.game_id = g.id;
+SELECT
+    w.user_id,
+    g.id AS game_id,
+    g.title,
+    g.description,
 
+    gp.original_price,
+    gp.discount_percentage,
+    gp.current_price,
+
+    g.header_image,
+    wg.position,
+    wg.date_added
+
+FROM wishlist w
+
+JOIN wishlist_game wg
+    ON w.id = wg.wishlist_id
+
+JOIN game g
+    ON wg.game_id = g.id
+
+JOIN game_prices_view gp
+    ON g.id = gp.game_id;
 --4 Game reviews
 CREATE VIEW game_reviews_view AS 
 
